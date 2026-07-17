@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: clm
+      POSTGRES_PASSWORD: clm
+      POSTGRES_DB: clm
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U clm']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Set SIMULATION_MODE=false and provide AGENT_WALLET_PRIVATE_KEY for live trading.
+      SIMULATION_MODE: ${SIMULATION_MODE:-true}
+      PORT: 8080
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8088}
+      RPC_URL: ${RPC_URL:-}
+      CHAIN_ID: ${CHAIN_ID:-42161}
+      AGENT_WALLET_PRIVATE_KEY: ${AGENT_WALLET_PRIVATE_KEY:-}
+      WALLET_ADDRESS: ${WALLET_ADDRESS:-}
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://clm:clm@postgres:5432/clm
+      TICK_INTERVAL_SECONDS: ${TICK_INTERVAL_SECONDS:-45}
+    volumes:
+      - agentdata:/app/data
+    ports:
+      - '8080:8080'
+
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - '8088:80'
+
+volumes:
+  pgdata:
+  agentdata:
